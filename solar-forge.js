@@ -251,7 +251,7 @@
 
         // Exact critically damped step. Preserve velocity on early exits and
         // re-entry instead of restarting the easing curve or snapping to zero.
-        const rate = target ? 9 : 11;
+        const rate = target ? 7.5 : 9;
         const error = hover - target;
         const slope = velocity + rate * error;
         const decay = Math.exp(-rate * delta);
@@ -264,11 +264,13 @@
         const span = size * (1 + (growth - 1) * hover);
         camera.zoom = span / height;
         camera.updateProjectionMatrix();
-        const inner = size * .37 + size * .87 * hover;
-        const outer = size * .5 + size * 1.64 * hover;
+        // Let the core start growing before the long trails sweep out.
+        const spread = hover * (.45 + .55 * hover);
+        const inner = size * (.37 + .87 * spread);
+        const outer = size * (.5 + 1.64 * spread);
         const pixelRatio = canvas.height / height;
         reveal.value.set(x * pixelRatio, (height - y) * pixelRatio, inner * pixelRatio, outer * pixelRatio);
-        const opacity = String(Math.max(0, 1 - 4 * hover));
+        const opacity = String(1 - THREE.MathUtils.smoothstep(hover, .015, .32));
         if (label.style.opacity !== opacity) label.style.opacity = opacity;
 
         solarGroup.rotation.y += delta * (.25 + hover * .3);
