@@ -11,7 +11,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initScrollAnimations();
     initCardTilt();
     initSkillBars();
-    initCountUp();
     initContactForm();
     initDecryptedText();
 });
@@ -291,17 +290,12 @@ function initScrollAnimations() {
                 if (entry.target.classList.contains('skills')) {
                     animateSkillBars();
                 }
-
-                // Trigger count up animation when about section is visible
-                if (entry.target.classList.contains('about')) {
-                    animateCountUp();
-                }
             }
         });
     }, observerOptions);
 
-    // Observe sections (skip skills - show immediately)
-    document.querySelectorAll('.section').forEach(section => {
+    // Project cards enter individually, so keep their section visible.
+    document.querySelectorAll('.section:not(.projects)').forEach(section => {
         if (!section.classList.contains('skills')) {
             section.style.opacity = '0';
             section.style.transform = 'translateY(50px)';
@@ -310,29 +304,22 @@ function initScrollAnimations() {
         observer.observe(section);
     });
 
-    // Staggered animation for project cards - alternating left/right
-    const cardObserver = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-            if (entry.isIntersecting) {
+    // Start just before each row enters view, with no delay for later cards.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const cardObserver = new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
                 const card = entry.target;
-                const cardIndex = Array.from(document.querySelectorAll('.project-card')).indexOf(card);
-                const delay = cardIndex * 150;
-                setTimeout(() => {
-                    card.classList.add('card-reveal');
-                }, delay);
+                cardObserver.unobserve(card);
+                // Independent translate keeps the pointer tilt intact.
+                card.animate([
+                    { opacity: 0, translate: '0 10px' },
+                    { opacity: 1, translate: '0 0' }
+                ], { duration: 300, easing: 'cubic-bezier(.22, 1, .36, 1)' });
             }
-        });
-    }, { threshold: 0.2 });
-
-    document.querySelectorAll('.project-card').forEach((card, index) => {
-        // Alternate between left and right
-        if (index % 2 === 0) {
-            card.classList.add('slide-from-left');
-        } else {
-            card.classList.add('slide-from-right');
-        }
-        cardObserver.observe(card);
-    });
+        }, { rootMargin: '0px 0px 48px' });
+        document.querySelectorAll('.project-card').forEach(card => cardObserver.observe(card));
+    }
 
     // Text reveal animation for headings
     const textObserver = new IntersectionObserver((entries) => {
@@ -353,25 +340,6 @@ function initScrollAnimations() {
         .animate-in {
             opacity: 1 !important;
             transform: translateY(0) !important;
-        }
-        
-        .project-card {
-            opacity: 0;
-            transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), 
-                        transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        
-        .project-card.slide-from-left {
-            transform: translateX(-100px) scale(0.95);
-        }
-        
-        .project-card.slide-from-right {
-            transform: translateX(100px) scale(0.95);
-        }
-        
-        .project-card.card-reveal {
-            opacity: 1;
-            transform: translateX(0) scale(1);
         }
         
         .section-title, .contact-heading {
@@ -438,7 +406,6 @@ function createScrollProgressBar() {
 
 // Parallax Scroll Effects
 function initParallaxScroll() {
-    const heroVisual = document.querySelector('.hero-visual');
     const terminalWindow = document.querySelector('.terminal-window');
     const orbs = document.querySelectorAll('.orb');
 
@@ -450,10 +417,6 @@ function initParallaxScroll() {
         const windowHeight = window.innerHeight;
 
         // Parallax for hero elements
-        if (heroVisual && scrollY < windowHeight) {
-            heroVisual.style.transform = `translateY(${scrollY * 0.3}px) rotate(${scrollY * 0.02}deg)`;
-        }
-
         if (terminalWindow && scrollY < windowHeight) {
             terminalWindow.style.transform = `translateY(${scrollY * 0.15}px)`;
         }
@@ -578,41 +541,6 @@ function animateSkillBars() {
 }
 
 // ============================================
-// COUNT UP ANIMATION
-// ============================================
-function initCountUp() {
-    // Count up will be animated when section comes into view
-}
-
-let countUpAnimated = false;
-
-function animateCountUp() {
-    if (countUpAnimated) return;
-    countUpAnimated = true;
-
-    const counters = document.querySelectorAll('.stat-number');
-
-    counters.forEach(counter => {
-        const target = parseInt(counter.getAttribute('data-count'));
-        const duration = 2000;
-        const step = target / (duration / 16);
-        let current = 0;
-
-        const updateCounter = () => {
-            current += step;
-            if (current < target) {
-                counter.textContent = Math.floor(current);
-                requestAnimationFrame(updateCounter);
-            } else {
-                counter.textContent = target;
-            }
-        };
-
-        updateCounter();
-    });
-}
-
-// ============================================
 // CONTACT FORM
 // ============================================
 function initContactForm() {
@@ -707,6 +635,9 @@ if (!isTouchDevice) {
         border-radius: 50%;
         pointer-events: none;
         z-index: 9999;
+        top: 0;
+        left: 0;
+        will-change: translate;
         transition: transform 0.1s ease, opacity 0.3s ease;
         opacity: 0;
     `;
@@ -729,8 +660,7 @@ if (!isTouchDevice) {
         trailerX += (mouseX - trailerX) * 0.15;
         trailerY += (mouseY - trailerY) * 0.15;
 
-        trailer.style.left = `${trailerX - 10}px`;
-        trailer.style.top = `${trailerY - 10}px`;
+        trailer.style.translate = `${trailerX - 10}px ${trailerY - 10}px`;
 
         requestAnimationFrame(animateTrailer);
     }

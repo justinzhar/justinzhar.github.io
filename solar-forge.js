@@ -2,52 +2,24 @@
     const canvas = document.getElementById('solarCanvas');
     if (!canvas) return;
 
-    const root = document.documentElement;
-
-    if (!window.THREE) {
-        root.classList.add('no-webgl');
-        return;
+    const container = canvas.parentElement;
+    const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const options = { antialias: true, alpha: true, failIfMajorPerformanceCaveat: true };
+    const context = canvas.getContext('webgl2', options) || canvas.getContext('webgl', options);
+    const renderer = context ? new THREE.WebGLRenderer({ canvas, context, ...options }) : null;
+    const ctx = renderer ? null : canvas.getContext('2d');
+    if (renderer) {
+        renderer.setClearColor(0x000000, 0);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
     }
 
-    let glContext = null;
-    try {
-        glContext = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-    } catch (error) {
-        glContext = null;
-    }
-
-    if (!glContext) {
-        root.classList.add('no-webgl');
-        return;
-    }
-
-    root.classList.add('webgl-ready');
-
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) {
-        root.classList.add('reduced-motion');
-    }
-
-    const isCompact = window.innerWidth < 768;
+    const desktop = matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)');
+    const isCompact = !desktop.matches;
     const particleCount = prefersReduced ? 200 : (isCompact ? 350 : 650);
     const shardCount = prefersReduced ? 40 : (isCompact ? 70 : 120);
     const starCount = prefersReduced ? 200 : (isCompact ? 400 : 900);
-
-    const container = canvas.parentElement;
-
-    const renderer = new THREE.WebGLRenderer({
-        canvas,
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance'
-    });
-
-    // Cap DPR a bit lower to avoid transition hitching on high-density displays (notably Retina Macs).
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-    renderer.setClearColor(0x000000, 0);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
 
     const scene = new THREE.Scene();
 
@@ -119,7 +91,7 @@
 
     for (let i = 0; i < 3; i += 1) {
         const ribbon = new THREE.Mesh(
-            new THREE.TorusKnotGeometry(1.8 + i * 0.25, 0.055 + i * 0.01, 200, 16, 2 + i, 3),
+            new THREE.TorusKnotGeometry(1.8 + i * 0.25, 0.055 + i * 0.01, 200, 10, 2 + i, 3),
             ribbonMaterial.clone()
         );
         ribbon.rotation.set(Math.random() * Math.PI * 0.3, Math.random() * Math.PI, Math.random() * Math.PI * 0.3);
@@ -149,7 +121,7 @@
 
     for (let i = 0; i < 3; i += 1) {
         const ring = new THREE.Mesh(
-            new THREE.TorusGeometry(1.9 + i * 0.25, 0.02 + i * 0.01, 16, 140),
+            new THREE.TorusGeometry(1.9 + i * 0.25, 0.02 + i * 0.01, 10, 160),
             ringMaterial.clone()
         );
         const tilt = ringTilts[i];
@@ -169,425 +141,138 @@
     const stars = createStarField(starCount);
     scene.add(stars);
 
-    const pointerTarget = { x: 0, y: 0 };
-    const pointer = { x: 0, y: 0 };
-    let hoverTarget = 0;
-    let hover = 0;
+    // The canvas stays mounted at its final resolution. Resize only on layout
+    // changes, never on entry or exit. On touch layouts it stays stage-sized.
+    const hero = container.closest('.hero');
+    const visual = container.parentElement;
+    const label = container.querySelector('.solar-hud');
+    let width, height, x, y, size, growth;
+    let target = 0, hover = 0, velocity = 0, tilt = 0;
+    let frame, previous, elapsed = 0;
+    let visible = true;
 
-    const updatePointer = (event) => {
-        const rect = canvas.getBoundingClientRect();
-        const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-        const y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
-        pointerTarget.x = x;
-        pointerTarget.y = y;
-    };
-
-    container.addEventListener('pointermove', updatePointer);
-
-    let isExpanded = false;
-    let isPendingExpand = false; // Pre-expand phase flag
-    let isCollapsing = false; // Prevent new expansions during collapse animation
-    let bgLayer = null;
-    const preExpandCanvasScale = 1.15;
-    const preExpandScaleInMs = 480;
-    const preExpandScaleOutMs = 430;
-    const preExpandCancelBuffer = 64;
-    const preExpandCancelDebounceMs = 130;
-    let pendingOutsideSince = 0;
-
-    // Store the sun's original screen position for offset calculation
-    let sunScreenPos = { x: 0, y: 0 };
-
-    // Get hero content to combine with rings
-    const heroContent = document.querySelector('.hero-content');
-    const heroSection = document.querySelector('.hero');
-    let expandedContainer = null;
-
-    const calculateSunOffset = () => {
-        const rect = container.getBoundingClientRect();
-        // Sun center relative to viewport - captures exactly where sun is on screen
-        sunScreenPos.x = ((rect.left + rect.width / 2) / window.innerWidth) * 2 - 1;
-        sunScreenPos.y = -((rect.top + rect.height / 2) / window.innerHeight) * 2 + 1;
-    };
-
-    // Function to expand to fullscreen view
-    const expandToFullscreen = () => {
-        if (isExpanded) return;
-
-        console.log('[SolarForge] Expanding to fullscreen view');
-        isExpanded = true;
-        hoverTarget = 1;
-        calculateSunOffset();
-
-        // Track scroll to update sun position
-        const handleScroll = () => {
-            calculateSunOffset();
-        };
-        window.addEventListener('scroll', handleScroll);
-
-        // Create fullscreen container - transparent, behind page content
-        expandedContainer = document.createElement('div');
-        expandedContainer.id = 'solar-expanded';
-
-        // Store scroll handler for cleanup
-        expandedContainer._scrollHandler = handleScroll;
-
-        expandedContainer.style.cssText = `
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            z-index: 0;
-            background: transparent;
-            overflow: hidden;
-            pointer-events: none;
-        `;
-
-        // Move canvas into expanded container
-        expandedContainer.appendChild(canvas);
-        canvas.style.transition = '';
-        canvas.style.transform = '';
-        canvas.style.position = 'absolute';
-        canvas.style.top = '0';
-        canvas.style.left = '0';
-        canvas.style.width = '100%';
-        canvas.style.height = '100%';
-        canvas.style.zIndex = '1';
-        canvas.style.borderRadius = '0';
-        canvas.style.pointerEvents = 'auto';
-
-        // Add expanded container to body (at the beginning so it's behind content)
-        document.body.insertBefore(expandedContainer, document.body.firstChild);
-
-        // Make the hero section have a higher z-index so it stays on top
-        if (heroSection) {
-            heroSection.style.position = 'relative';
-            heroSection.style.zIndex = '100';
-            heroSection.style.background = 'transparent';
-        }
-
-        // Background layer is already created and fading in from pre-expand phase
-        // Just ensure it's at full opacity now
-
-        // Calculate the sun's center position on screen using the actual rendered position
-        // sunScreenPos is in normalized coordinates (-1 to 1), convert to screen pixels
-        const getSunCenter = () => {
-            // Convert from normalized (-1 to 1) to screen coordinates
-            const sunX = (sunScreenPos.x + 1) / 2 * window.innerWidth;
-            const sunY = (1 - sunScreenPos.y) / 2 * window.innerHeight; // flip Y
-            return { x: sunX, y: sunY };
-        };
-
-        // Core radius bands for stable collapse detection.
-        // Use viewport-based values so desktop/mobile feel consistent.
-        const viewportMin = Math.min(window.innerWidth, window.innerHeight);
-        const coreEnterRadius = Math.max(90, viewportMin * 0.095);
-        const coreExitRadius = Math.max(150, viewportMin * 0.16);
-        let hasEnteredCore = false;
-        const collapseArmTime = performance.now() + 360;
-
-        // Track mouse movement on the DOCUMENT level
-        const handleDocumentMouseMove = (e) => {
-            if (!isExpanded) return; // Prevent repeated calls
-
-            const sunCenter = getSunCenter();
-            const dx = e.clientX - sunCenter.x;
-            const dy = e.clientY - sunCenter.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            const now = performance.now();
-
-            if (distance <= coreEnterRadius) {
-                hasEnteredCore = true;
-            }
-
-            if (now < collapseArmTime) return;
-
-            if (hasEnteredCore && distance > coreExitRadius) {
-                collapseExpanded();
-            } else if (!hasEnteredCore && distance > coreExitRadius * 1.35) {
-                collapseExpanded();
-            }
-        };
-
-        // Escape key to collapse
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape') {
-                console.log('[SolarForge] Escape pressed, collapsing');
-                collapseExpanded();
-            }
-        };
-
-        document.addEventListener('pointermove', handleDocumentMouseMove);
-        document.addEventListener('keydown', handleKeyDown);
-
-        // Store handler references for cleanup
-        expandedContainer._docMoveHandler = handleDocumentMouseMove;
-        expandedContainer._keyHandler = handleKeyDown;
-
-        // Keep hero section visible - it's on top of the canvas now
-
-        // Keep renderer transparent - CSS background layer handles the dark background with fade
-
-        console.log('[SolarForge] Expanded container created');
-
-        resize();
-
-        // Set sun position immediately AFTER resize to use correct aspect ratio
-        const fov = camera.fov * Math.PI / 180;
-        const height = 2 * Math.tan(fov / 2) * camera.position.z;
-        const width = height * camera.aspect;
-        solarGroup.position.x = sunScreenPos.x * width / 2;
-        solarGroup.position.y = sunScreenPos.y * height / 2;
-    };
-
-    const ensureBgLayer = () => {
-        if (!bgLayer) {
-            bgLayer = document.getElementById('solar-bg-layer');
-        }
-        if (!bgLayer) {
-            bgLayer = document.createElement('div');
-            bgLayer.id = 'solar-bg-layer';
-            bgLayer.style.cssText = `
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 100vw;
-                height: 100vh;
-                background: #0a0808;
-                z-index: -1;
-                opacity: 0;
-                transition: opacity 2.5s ease-out;
-                pointer-events: none;
-            `;
-            document.body.insertBefore(bgLayer, document.body.firstChild);
-        }
-        return bgLayer;
-    };
-
-    const startPreExpand = () => {
-        if (isExpanded || isPendingExpand || isCollapsing) return;
-        isPendingExpand = true;
-        pendingOutsideSince = 0;
-        hoverTarget = 1; // Start the 3D animation
-
-        // Allow the sun to grow beyond container bounds
-        container.style.overflow = 'visible';
-        container.style.zIndex = '1000';
-        canvas.style.transition = `transform ${preExpandScaleInMs}ms cubic-bezier(0.4, 0, 0.2, 1)`;
-        canvas.style.transform = `scale(${preExpandCanvasScale})`;
-
-        const layer = ensureBgLayer();
-        requestAnimationFrame(() => {
-            layer.style.opacity = '1';
+    // Feather the moving reveal in the material itself so a hard clip never
+    // slices through a ribbon, even during a reversal.
+    const reveal = { value: new THREE.Vector4() };
+    if (renderer) {
+        solarGroup.traverse(object => {
+            const material = object.material;
+            if (!material || !material.transparent) return;
+            material.onBeforeCompile = shader => {
+                shader.uniforms.uReveal = reveal;
+                shader.fragmentShader = 'uniform vec4 uReveal;\n' + shader.fragmentShader.replace(
+                    '#include <opaque_fragment>',
+                    `float d = distance(gl_FragCoord.xy, uReveal.xy);
+                     diffuseColor.a *= 1.0 - smoothstep(uReveal.z, uReveal.w, d);
+                     #include <opaque_fragment>`
+                );
+            };
         });
+    }
 
-        console.log('[SolarForge] Pre-expand phase started');
-    };
-
-    const cancelPreExpand = () => {
-        if (!isPendingExpand || isExpanded) return;
-        isPendingExpand = false;
-        pendingOutsideSince = 0;
-        hoverTarget = 0;
-
-        canvas.style.transition = `transform ${preExpandScaleOutMs}ms cubic-bezier(0.4, 0, 0.2, 1)`;
-        canvas.style.transform = 'scale(1)';
-
-        if (bgLayer) {
-            bgLayer.style.transition = 'opacity 0.6s ease-out';
-            bgLayer.style.opacity = '0';
-            const layerToRemove = bgLayer;
-            bgLayer = null;
-            setTimeout(() => {
-                if (layerToRemove.parentNode) {
-                    layerToRemove.parentNode.removeChild(layerToRemove);
-                }
-            }, 650);
-        }
-
-        setTimeout(() => {
-            if (!isPendingExpand && !isExpanded && !isCollapsing) {
-                canvas.style.transition = '';
-                canvas.style.transform = '';
-                container.style.overflow = '';
-                container.style.zIndex = '';
-            }
-        }, preExpandScaleOutMs);
-
-        console.log('[SolarForge] Pre-expand cancelled');
-    };
-
-    const pointerWithinPreExpandVisual = (clientX, clientY, extraRadius = 0) => {
-        const rect = container.getBoundingClientRect();
-        const centerX = rect.left + rect.width * 0.5;
-        const centerY = rect.top + rect.height * 0.5;
-        const radius = (Math.max(rect.width, rect.height) * 0.5 * preExpandCanvasScale) + 22 + extraRadius;
-        const dx = clientX - centerX;
-        const dy = clientY - centerY;
-        return (dx * dx + dy * dy) <= (radius * radius);
-    };
-
-    // Expand when hovering the sun.
-    container.addEventListener('pointerenter', startPreExpand);
-    container.addEventListener('pointermove', () => {
-        if (!isExpanded && !isPendingExpand && !isCollapsing) {
-            startPreExpand();
-        }
-    });
-    document.addEventListener('pointermove', (event) => {
-        if (!isPendingExpand || isExpanded || isCollapsing) return;
-        if (pointerWithinPreExpandVisual(event.clientX, event.clientY, preExpandCancelBuffer)) {
-            pendingOutsideSince = 0;
-            return;
-        }
-
-        if (pendingOutsideSince === 0) {
-            pendingOutsideSince = performance.now();
-            return;
-        }
-
-        if ((performance.now() - pendingOutsideSince) >= preExpandCancelDebounceMs) {
-            cancelPreExpand();
-        }
-    });
-
-    // Function to collapse expanded view - immediate return with visible shrink
-    const collapseExpanded = () => {
-        if (!isExpanded || isCollapsing) return;
-
-        console.log('[SolarForge] Collapse started - immediate return');
-        isCollapsing = true;
-        isPendingExpand = false;
-        isExpanded = false; // Snap 3D logic back immediately to prevent drift
-        hoverTarget = 0;
-        pointerTarget.x = 0;
-        pointerTarget.y = 0;
-
-        // Move canvas back to original container immediately
-        container.appendChild(canvas);
-
-        // Allow sun to shrink beyond container bounds (visible)
-        container.style.overflow = 'visible';
-        container.style.zIndex = '1000';
-
-        // Reset canvas styles to the stage defaults
-        canvas.style.position = '';
-        canvas.style.top = '';
-        canvas.style.left = '';
-        canvas.style.width = '100%';
-        canvas.style.height = '100%';
-        canvas.style.zIndex = '';
-        canvas.style.pointerEvents = '';
-        canvas.style.borderRadius = '50%';
-        canvas.style.transition = 'none';
-        canvas.style.transform = `scale(${preExpandCanvasScale})`;
-        requestAnimationFrame(() => {
-            canvas.style.transition = `transform ${preExpandScaleOutMs}ms cubic-bezier(0.4, 0, 0.2, 1)`;
-            canvas.style.transform = 'scale(1)';
+    function resize() {
+        const wide = desktop.matches;
+        container.classList.toggle('can-expand', wide);
+        if (!wide) target = hover = velocity = tilt = 0;
+        size = container.clientWidth;
+        if (!size) return;
+        width = wide ? Math.min(document.documentElement.clientWidth, 2048) : size;
+        height = wide ? hero.clientHeight : size;
+        const left = wide ? Math.round((hero.clientWidth - width) / 2) - visual.offsetLeft : 0;
+        const top = wide ? -visual.offsetTop : 0;
+        x = size / 2 - left;
+        y = size / 2 - top;
+        growth = Math.min(1.47, Math.max(1.12, height * .81 / size));
+        Object.assign(canvas.style, {
+            width: width + 'px', height: height + 'px', left: left + 'px', top: top + 'px'
         });
-
-        // Fade out background
-        const layerToFade = bgLayer || document.getElementById('solar-bg-layer');
-        if (layerToFade) {
-            layerToFade.style.transition = 'opacity 0.8s ease-out';
-            layerToFade.style.opacity = '0';
+        // Limit the pixel cost of a full Retina viewport. A small, noninteractive
+        // mobile canvas can use more pixels per CSS pixel at lower overall cost.
+        const ratio = Math.min(devicePixelRatio, wide ? (renderer ? 1.5 : 1) : 2,
+            Math.sqrt(1900000 / (width * height)));
+        if (renderer) {
+            if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) {
+                renderer.setDrawingBufferSize(width, height, ratio);
+            }
+        } else if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+            canvas.width = Math.round(width * ratio);
+            canvas.height = Math.round(height * ratio);
+            ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
         }
+        camera.setViewOffset(width, height, width / 2 - x, height / 2 - y, width, height);
+        schedule();
+    }
 
-        // Restore hero section visibility immediately 
-        if (heroSection) {
-            heroSection.style.visibility = '';
-            heroSection.style.position = '';
-            heroSection.style.zIndex = '';
-            heroSection.style.background = '';
-        }
+    function close() {
+        target = tilt = 0;
+        schedule();
+    }
 
-        // Remove event listeners
-        if (expandedContainer) {
-            if (expandedContainer._docMoveHandler) {
-                document.removeEventListener('pointermove', expandedContainer._docMoveHandler);
-            }
-            if (expandedContainer._keyHandler) {
-                document.removeEventListener('keydown', expandedContainer._keyHandler);
-            }
-            if (expandedContainer._scrollHandler) {
-                window.removeEventListener('scroll', expandedContainer._scrollHandler);
-            }
-
-            // Remove expanded container
-            if (expandedContainer.parentNode) {
-                expandedContainer.parentNode.removeChild(expandedContainer);
-            }
-            expandedContainer = null;
-        }
-
-        // Restore transparent renderer
-        renderer.setClearColor(0x000000, 0);
-        solarGroup.position.set(0, 0, 0);
-        resize();
-
-        // Final cleanup after animation completes
-        setTimeout(() => {
-            canvas.style.transition = '';
-            canvas.style.transform = '';
-            container.style.overflow = '';
-            container.style.zIndex = '';
-
-            if (layerToFade && layerToFade.parentNode) {
-                layerToFade.parentNode.removeChild(layerToFade);
-            }
-            if (bgLayer === layerToFade) {
-                bgLayer = null;
-            }
-
-            isCollapsing = false;
-            console.log('[SolarForge] Collapse complete');
-        }, 800);
-    };
-
-    container.addEventListener('pointerleave', () => {
-        // No-op: pre-expand cancellation is handled by debounced document pointer tracking.
+    container.addEventListener('pointerenter', event => {
+        if (!desktop.matches || event.pointerType !== 'mouse') return;
+        target = 1;
+        schedule();
     });
-
-    const resize = () => {
-        let width, height;
-
-        if (isExpanded) {
-            width = window.innerWidth;
-            height = window.innerHeight;
-        } else {
-            width = Math.max(1, container.clientWidth);
-            height = Math.max(1, container.clientHeight);
-        }
-
-        renderer.setSize(width, height, true);
-        camera.aspect = width / height;
-        camera.updateProjectionMatrix();
-    };
-
+    container.addEventListener('pointermove', event => {
+        if (!target || event.pointerType !== 'mouse') return;
+        tilt = 1 - 2 * event.offsetY / size;
+    });
+    container.addEventListener('pointerleave', event => {
+        if (event.pointerType === 'mouse') close();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') close();
+    });
+    window.addEventListener('blur', close);
+    window.addEventListener('scroll', () => { if (target) close(); }, { passive: true });
+    desktop.addEventListener('change', resize);
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    observer.observe(hero);
     window.addEventListener('resize', resize);
-    resize();
 
-    const clock = new THREE.Clock();
+    function schedule() {
+        if (!frame && visible && !document.hidden) frame = requestAnimationFrame(animate);
+    }
 
-    const animate = () => {
-        const delta = clock.getDelta();
-        const elapsed = clock.getElapsedTime();
+    new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        previous = undefined;
+        if (!visible) target = hover = velocity = tilt = 0;
+        else schedule();
+    }).observe(container);
 
-        pointer.x += (pointerTarget.x - pointer.x) * 0.08;
-        pointer.y += (pointerTarget.y - pointer.y) * 0.08;
-        hover += (hoverTarget - hover) * 0.02; // Slowed down for visible growth animation
+    function animate(now) {
+        frame = null;
+        if (!visible || document.hidden || !size) return;
+        const delta = previous === undefined ? 0 : Math.min(.05, (now - previous) / 1000);
+        previous = now;
+        elapsed += delta;
 
-        // Enter fullscreen once the hover transition has ramped up.
-        if (isPendingExpand && hover > 0.6) {
-            isPendingExpand = false;
-            expandToFullscreen();
+        // Exact critically damped step. Preserve velocity on early exits and
+        // re-entry instead of restarting the easing curve or snapping to zero.
+        const rate = target ? 9 : 11;
+        const error = hover - target;
+        const slope = velocity + rate * error;
+        const decay = Math.exp(-rate * delta);
+        hover = target + (error + slope * delta) * decay;
+        velocity = (velocity - rate * slope * delta) * decay;
+        if (prefersReduced || (Math.abs(hover - target) < .0005 && Math.abs(velocity) < .005)) {
+            hover = target;
+            velocity = 0;
         }
+        const span = size * (1 + (growth - 1) * hover);
+        camera.zoom = span / height;
+        camera.updateProjectionMatrix();
+        const inner = size * .37 + size * .87 * hover;
+        const outer = size * .5 + size * 1.64 * hover;
+        const pixelRatio = canvas.height / height;
+        reveal.value.set(x * pixelRatio, (height - y) * pixelRatio, inner * pixelRatio, outer * pixelRatio);
+        const opacity = String(Math.max(0, 1 - 4 * hover));
+        if (label.style.opacity !== opacity) label.style.opacity = opacity;
 
-
-
-        solarGroup.rotation.y += delta * (0.25 + hover * 0.3);
-        solarGroup.rotation.x += (pointer.y * 0.4 - solarGroup.rotation.x) * 0.06;
+        solarGroup.rotation.y += delta * (.25 + hover * .3);
+        solarGroup.rotation.x += (tilt * .4 - solarGroup.rotation.x) * (1 - Math.exp(-4 * delta));
         solarGroup.rotation.z += delta * 0.05;
 
         coreMaterial.emissiveIntensity = 1.15 + hover * 0.45 + Math.sin(elapsed * 2) * 0.08;
@@ -599,77 +284,106 @@
             ribbon.rotation.x += ribbon.userData.spin * 0.5 * delta;
         });
 
-        // Camera positioning - Deep space retreat to prevent ring clipping
-        // We move the camera back significantly (Z=1000) when expanded
-        // This prevents the massive rings from passing behind the camera plane
-        camera.position.z = 4.6 + hover * 995.4;
-
-        // Keep expanded core at a consistent on-screen diameter across OS/browser/viewport setups.
-        const fov = camera.fov * Math.PI / 180;
-        const viewportHeight = Math.max(1, renderer.domElement.clientHeight || window.innerHeight);
-        const viewportWidth = Math.max(1, renderer.domElement.clientWidth || window.innerWidth);
-        const viewportMin = Math.min(viewportWidth, viewportHeight);
-        const stageBaseSize = Math.max(container.clientWidth, container.clientHeight, 320);
-        const targetCoreDiameterPx = THREE.MathUtils.clamp(
-            stageBaseSize * 1.12,
-            360,
-            viewportMin * 0.45
-        );
-        const targetCoreRadiusPx = targetCoreDiameterPx * 0.5;
-        const focalLengthPx = (viewportHeight * 0.5) / Math.tan(fov * 0.5);
-        const coreRadiusWorld = 0.9;
-        const expandedSolarScale = (targetCoreRadiusPx * camera.position.z) / (coreRadiusWorld * focalLengthPx);
-        const stableExpandedScale = Math.max(expandedSolarScale, 170);
-        const compensatesScale = THREE.MathUtils.lerp(1, stableExpandedScale, hover);
-        solarGroup.scale.setScalar(compensatesScale);
-
-        // RINGS expand massively to fill viewport
-        // 40x scale ensures they still feel tuff and expansive around the re-balanced core
-        const ringScale = 1 + hover * 39;
-        ringGroup.scale.setScalar(ringScale);
-
-        // Everything else stays mostly the same size
+        ringGroup.scale.setScalar(1 + hover * .38);
+        belt.material.size = (.045 - hover * .03) * size / height;
         belt.scale.setScalar(1 + hover * 0.2);
         core.scale.setScalar(1 + hover * 0.03);
         ribbonGroup.scale.setScalar(1 + hover * 0.08);
 
-        // Position the sun at its original screen location when expanded
-        // This keeps the sun visually in place while rings extend across viewport
-        if (isExpanded && hover > 0.01) {
-            // Convert screen position to world coordinates
-            const fov = camera.fov * Math.PI / 180;
-            const height = 2 * Math.tan(fov / 2) * camera.position.z;
-            const width = height * camera.aspect;
-
-            const worldX = sunScreenPos.x * width / 2;
-            const worldY = sunScreenPos.y * height / 2;
-
-            // Smoothly move to offset position
-            const targetX = worldX;
-            const targetY = worldY;
-            solarGroup.position.x += (targetX - solarGroup.position.x) * 0.1;
-            solarGroup.position.y += (targetY - solarGroup.position.y) * 0.1;
-        } else if (!isExpanded) {
-            // Return to center when not expanded
-            solarGroup.position.x += (0 - solarGroup.position.x) * 0.1;
-            solarGroup.position.y += (0 - solarGroup.position.y) * 0.1;
-        }
-        solarGroup.position.z = 0;
-
         ringGroup.rotation.y += delta * (0.2 + hover * 0.15);
         ringGroup.rotation.z += delta * 0.08;
 
-        updateShardField(shardField, elapsed);
+        if (renderer) updateShardField(shardField, elapsed, delta);
         stars.rotation.y += delta * 0.02;
 
-        renderer.render(scene, camera);
-        requestAnimationFrame(animate);
-    };
+        if (renderer) renderer.render(scene, camera);
+        else drawSoftware(x, y, span, inner, outer);
+        if (!prefersReduced && !document.hidden) schedule();
+    }
 
-    if (prefersReduced) {
-        renderer.render(scene, camera);
-    } else {
-        animate();
+    document.addEventListener('visibilitychange', () => { previous = undefined; schedule(); });
+    resize();
+
+    // Canvas 2D uses the same animated meshes and camera as WebGL. Project the
+    // tube centerlines rather than rasterizing thousands of triangles on the CPU.
+    const tubes = [...ribbonGroup.children, ...ringGroup.children].map(mesh => {
+        const { radialSegments, tubularSegments, tube } = mesh.geometry.parameters;
+        const knot = mesh.parent === ribbonGroup;
+        const positions = mesh.geometry.attributes.position;
+        const path = [];
+        for (let i = 0; i <= tubularSegments; i++) {
+            const a = knot ? i * (radialSegments + 1) : i;
+            const b = a + radialSegments / 2 * (knot ? 1 : tubularSegments + 1);
+            const point = new THREE.Vector3().fromBufferAttribute(positions, a);
+            path.push(point.lerp(new THREE.Vector3().fromBufferAttribute(positions, b), .5));
+        }
+        const outline = new Float32Array(tubularSegments * 4);
+        return { mesh, path, tube, knot, outline };
+    });
+    const point = new THREE.Vector3();
+    function drawSoftware(x, y, span, inner, outer) {
+        solarGroup.updateMatrixWorld();
+        ctx.clearRect(0, 0, width, height);
+        ctx.save();
+        // Limit software blending to the portion the reveal can expose.
+        ctx.beginPath();
+        ctx.rect(x - outer, y - outer, outer * 2, outer * 2);
+        ctx.clip();
+        ctx.translate(x, y);
+        const focal = span / (2 * Math.tan(camera.fov * Math.PI / 360));
+        const radius = focal * .9 * core.scale.x / Math.sqrt(camera.position.z ** 2 - .9 ** 2);
+        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 2.5);
+        glow.addColorStop(0, '#fff9c2');
+        glow.addColorStop(.399, '#fff2af');
+        glow.addColorStop(.4, '#ffd184');
+        glow.addColorStop(.45, '#ffab58');
+        glow.addColorStop(.46, '#ff802b88');
+        glow.addColorStop(1, '#ff772000');
+        ctx.fillStyle = glow;
+        ctx.fillRect(-radius * 2.5, -radius * 2.5, radius * 5, radius * 5);
+        ctx.globalCompositeOperation = 'lighter';
+        const particles = belt.geometry.attributes.position;
+        ctx.fillStyle = 'rgba(255,178,83,.55)';
+        for (let i = 0; i < particles.count; i++) {
+            point.fromBufferAttribute(particles, i).applyMatrix4(belt.matrixWorld);
+            const scale = focal / (camera.position.z - point.z);
+            ctx.fillRect(point.x * scale, -point.y * scale, 1.4, 1.4);
+        }
+        for (const { mesh, path, tube, knot, outline } of tubes) {
+            // Draw each tube in one fill. Overlapping stroke caps otherwise
+            // produce bright dots wherever the apparent thickness changes.
+            const count = path.length - 1;
+            for (let i = 0; i < count; i++) {
+                point.copy(path[i]).applyMatrix4(mesh.matrixWorld);
+                const scale = focal / (camera.position.z - point.z);
+                outline[4*i] = point.x * scale;
+                outline[4*i+1] = -point.y * scale;
+                outline[4*i+2] = tube * scale * mesh.parent.scale.x;
+            }
+            ctx.beginPath();
+            for (const sign of [1, -1]) {
+                for (let j = 0; j <= count; j++) {
+                    const i = (sign === 1 ? j : count - j) % count;
+                    const before = 4 * ((i + count - 1) % count);
+                    const after = 4 * ((i + 1) % count);
+                    const dx = outline[after] - outline[before];
+                    const dy = outline[after+1] - outline[before+1];
+                    const k = sign * outline[4*i+2] / (Math.hypot(dx, dy) || 1);
+                    ctx.lineTo(outline[4*i] - dy * k, outline[4*i+1] + dx * k);
+                }
+            }
+            ctx.fillStyle = knot ? 'rgba(255,126,55,.34)' : 'rgba(255,157,72,.49)';
+            ctx.fill();
+        }
+        const mask = ctx.createRadialGradient(0, 0, inner, 0, 0, outer);
+        mask.addColorStop(0, '#fff');
+        mask.addColorStop(.25, 'rgba(255,255,255,.85)');
+        mask.addColorStop(.75, 'rgba(255,255,255,.15)');
+        mask.addColorStop(1, 'transparent');
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillStyle = mask;
+        ctx.fillRect(-x, -y, width, height);
+        ctx.restore();
     }
 
     function createGlowTexture(size, colors) {
@@ -800,11 +514,11 @@
         return { mesh, items, dummy };
     }
 
-    function updateShardField(field, elapsed) {
+    function updateShardField(field, elapsed, delta) {
         field.items.forEach((item, index) => {
             const drift = Math.sin(elapsed * 1.5 + item.wobble) * 0.08;
-            item.theta += item.speed * 0.01;
-            item.phi += item.speed * 0.004;
+            item.theta += item.speed * .6 * delta;
+            item.phi += item.speed * .24 * delta;
 
             const radius = item.radius + drift;
             const position = toCartesian(radius, item.theta, item.phi);

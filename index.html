@@ -84,15 +84,9 @@
             <div class="solar-stage">
                 <canvas id="solarCanvas" role="img" aria-label="3D solar forge animation"></canvas>
                 <div class="solar-hud">
-                    <span class="hud-title">Solar Star</span>
+                    <span class="hud-title">Hover over me</span>
 
                 </div>
-            </div>
-            <div class="code-sphere fallback-sun" aria-hidden="true">
-                <div class="sphere-ring ring-1"></div>
-                <div class="sphere-ring ring-2"></div>
-                <div class="sphere-ring ring-3"></div>
-                <div class="sphere-core"></div>
             </div>
         </div>
         <div class="scroll-indicator">
@@ -128,34 +122,24 @@
                         problems into elegant, efficient solutions.
                     </p>
                     <p class="about-description">
-                        I’m a Computer Science student at Florida Atlantic University and a software engineer focused on
-                        building web and mobile applications that are clean, scalable, and built to last. I’ve developed
-                        full-stack platforms and mobile apps with an emphasis on thoughtful architecture, performance,
-                        and real-world usability. Whether it’s designing a responsive web interface or structuring a
-                        backend that can grow over time, I approach projects with a production mindset from day one. My
-                        core strength is full-stack development. I enjoy designing clear APIs, building frontends that
-                        feel fast and intuitive, and organizing backend systems so they stay maintainable as they scale.
-                        I think a lot about data flow, system boundaries, and how different pieces of an application
-                        communicate under load. Alongside software engineering, I also work in game development using
-                        Unreal Engine 5. I build gameplay systems in both C++ and Blueprints, which has deepened my
-                        understanding of real-time systems, optimization, animation pipelines, and state-driven logic.
-                        Game development forces you to care about performance and user experience at a different level,
-                        and that mindset carries into the rest of my work. I’m especially interested in backend systems,
-                        distributed applications, real-time software, and performance-driven design. I like breaking
-                        complex systems down, understanding how they work, and rebuilding them in a cleaner, more
-                        efficient way.
+                        I graduated from Florida Atlantic University in fall 2026 with a B.S. in Computer Science and a minor in Artificial Intelligence.
+                        I build web and mobile apps, with a focus on backend systems and APIs. For Courseload, I connected Canvas coursework to a web and iOS planner.
+                    </p>
+                    <p class="about-description">
+                        My senior design work took me into a recycling warehouse, where I developed software to turn shoe photos into textured 3D models.
+                        I also build gameplay systems in C++ and Blueprints using Unreal Engine 5.
                     </p>
                     <div class="about-stats">
                         <div class="stat-item">
-                            <span class="stat-number" data-count="4">0</span>
+                            <span class="stat-number">6</span>
                             <span class="stat-label">Projects</span>
                         </div>
                         <div class="stat-item">
-                            <span class="stat-number" data-count="20+">0</span>
+                            <span class="stat-number">20+</span>
                             <span class="stat-label">Technologies</span>
                         </div>
                         <div class="stat-item">
-                            <span class="stat-number" data-count="4">0</span>
+                            <span class="stat-number">4</span>
                             <span class="stat-label">Years of Experience</span>
                         </div>
                     </div>
@@ -172,12 +156,59 @@
             <div class="section-line"></div>
         </div>
         <div class="projects-grid">
+            <article class="project-card" data-tilt>
+                <div class="project-image">
+                    <svg class="project-icon" viewBox="0 0 32 32" aria-hidden="true">
+                        <path d="M2 20v-9.5a1.5 1.5 0 0 1 2.5-1.1c2.5 2.3 5.7 2.4 8.1-1a1.5 1.5 0 0 1 2.4-.1l5 5.6c1.6 1.7 3.2 2.1 6.2 2.8A4.8 4.8 0 0 1 30 21.4V23a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/>
+                        <path d="M2 20h27.7M16 9.5l-2.4 2.4M19 13l-2.4 2.4"/>
+                    </svg>
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">3D Footwear Inspection System</h3>
+                    <p class="project-description">For a recycling warehouse, I built a 3D model generator and shoe classifier. I linked photos, size estimates, and textured models in a 30-shoe catalog so each result could be checked against the original images.</p>
+                    <div class="project-tech"><span class="tech-tag">Python</span><span class="tech-tag">Hunyuan3D</span><span class="tech-tag">GLB</span></div>
+                </div>
+                <div class="card-glow"></div>
+            </article>
+
+            <article class="project-card" data-tilt>
+                <div class="project-image">
+                    <svg class="project-icon" viewBox="0 0 32 32" aria-hidden="true">
+                        <path d="M16 2.5C12.6 5.1 9 6.5 5 7v8c0 7.2 4.4 11.5 11 14.5C22.6 26.5 27 22.2 27 15V7c-4-.5-7.6-1.9-11-4.5Z"/>
+                        <path d="m11 15.5 3.5 3.5 6.5-7"/>
+                    </svg>
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Local AI Penetration Testing Agent</h3>
+                    <p class="project-description">For my AI final, I built a Python agent that runs Qwen 2.5 locally through Ollama. It selects and runs security tests in OWASP Juice Shop, a web security training app, and logs its actions for review.</p>
+                    <div class="project-tech"><span class="tech-tag">Python</span><span class="tech-tag">Ollama</span><span class="tech-tag">Qwen 2.5</span><span class="tech-tag">Docker</span></div>
+                </div>
+                <div class="card-glow"></div>
+            </article>
+
+            <article class="project-card" data-tilt>
+                <div class="project-image">
+                    <svg class="project-icon" viewBox="0 0 32 32" aria-hidden="true">
+                        <path d="M10 6.5h12c3.4 0 5.3 2.8 6.1 6.6l1.6 8c.9 4.7-3.4 6.4-6 3.4L20 20H12l-3.7 4.5c-2.6 3-6.9 1.3-6-3.4l1.6-8C4.7 9.3 6.6 6.5 10 6.5Z"/>
+                        <path d="M7.5 13.5h6m-3-3v6"/>
+                        <g fill="currentColor" stroke="none"><circle cx="20" cy="15" r="1.35"/><circle cx="23.5" cy="11.5" r="1.35"/></g>
+                    </svg>
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Chess-Inspired Multiplayer Shooter</h3>
+                    <p class="project-description">I built a third-person shooter with four playable chess pieces and a shared C++ weapon system. I added online matchmaking, proximity voice chat, and character customization using Epic Online Services.</p>
+                    <div class="project-tech"><span class="tech-tag">Unreal Engine 5</span><span class="tech-tag">C++</span><span class="tech-tag">Epic Online Services</span></div>
+                </div>
+                <div class="card-glow"></div>
+            </article>
+
             <!-- Project 1: Courseload -->
             <article class="project-card" data-tilt>
                 <div class="project-image">
-                    <div class="project-placeholder">
-                        <span class="project-icon">📚</span>
-                    </div>
+                    <svg class="project-icon" viewBox="0 0 32 32" aria-hidden="true">
+                        <path d="m2 12 14-7 14 7-14 7z"/>
+                        <path d="M7 14.5V22c5.5 4.7 12.5 4.7 18 0v-7.5M30 12v10"/>
+                    </svg>
                     <div class="project-overlay">
                         <div class="overlay-content">
                             <a href="https://www.courseload.net/" class="project-link" aria-label="View Live Demo"
@@ -230,8 +261,10 @@
             <!-- Project 2: QuickEats -->
             <article class="project-card" data-tilt>
                 <div class="project-image">
-                    <img src="assets/quickeats-screenshot.png" alt="QuickEats iOS App" class="project-img"
-                        loading="lazy">
+                    <svg class="project-icon" viewBox="0 0 32 32" aria-hidden="true">
+                        <path d="M4.5 3v8a4.5 4.5 0 0 0 9 0V3M9 3v26"/>
+                        <path d="M25.5 29V3c-4.4 2.2-6.5 7.8-6.5 14a1 1 0 0 0 1 1h5.5"/>
+                    </svg>
                     <div class="project-overlay">
                         <div class="overlay-content">
                             <a href="https://github.com/justinzhar/QuickEatsIOS" target="_blank"
@@ -280,60 +313,13 @@
                 <div class="card-glow"></div>
             </article>
 
-            <!-- Project 2: Image Recognition -->
-            <article class="project-card" data-tilt>
-                <div class="project-image">
-                    <img src="assets/61d68ea1ff1ea298fdcc6555_mnist dataset-min.webp" alt="Digit Recognition CNN"
-                        class="project-img" loading="lazy">
-                    <div class="project-overlay">
-                        <div class="overlay-content">
-                            <a href="https://github.com/justinzhar/Image-Recognition-" target="_blank"
-                                rel="noopener noreferrer" class="project-link" aria-label="View Source Code">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path
-                                        d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22">
-                                    </path>
-                                </svg>
-                            </a>
-                        </div>
-                    </div>
-                    <div class="project-status">
-                        <span class="status-dot"></span>
-                        <span>Completed</span>
-                    </div>
-                </div>
-                <div class="project-content">
-                    <h3 class="project-title">Digit Recognition CNN</h3>
-                    <p class="project-description">
-                        Convolutional Neural Network achieving ~99% accuracy on handwritten digit classification.
-                        Features a custom Tkinter GUI for browsing predictions.
-                    </p>
-                    <div class="project-tech">
-                        <span class="tech-tag">Python</span>
-                        <span class="tech-tag">TensorFlow</span>
-                        <span class="tech-tag">Keras</span>
-                    </div>
-                    <div class="project-links">
-                        <a href="https://github.com/justinzhar/Image-Recognition-" target="_blank"
-                            rel="noopener noreferrer" class="project-link-btn">
-                            <span>Source Code</span>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14"
-                                height="14">
-                                <path
-                                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22">
-                                </path>
-                            </svg>
-                        </a>
-                    </div>
-                </div>
-                <div class="card-glow"></div>
-            </article>
-
             <!-- Project 3: TranslateMe -->
             <article class="project-card" data-tilt>
                 <div class="project-image">
-                    <img src="assets/translateme-screenshot.png" alt="TranslateMe App" class="project-img"
-                        loading="lazy">
+                    <svg class="project-icon" viewBox="0 0 32 32" aria-hidden="true">
+                        <path d="M2.5 7h17M11 3v4M16.5 7c-1.6 7.3-6.6 12.7-13 16M6.5 12a27 27 0 0 0 8.3 8.4"/>
+                        <path d="m15.5 29 7-16 7 16M18 24h9"/>
+                    </svg>
                     <div class="project-overlay">
                         <div class="overlay-content">
                             <a href="https://github.com/justinzhar/TranslateMe" target="_blank"
@@ -751,50 +737,8 @@
         </div>
     </footer>
 
-    <script>
-        // Three.js loader with CDN fallback and loading state
-        (function () {
-            var canvas = document.getElementById('solarCanvas');
-            if (canvas) {
-                var stage = canvas.parentElement;
-                var loader = document.createElement('div');
-                loader.className = 'solar-loader';
-                loader.innerHTML = '<div class="solar-loader-spinner"></div>';
-                stage.appendChild(loader);
-            }
-
-            function onThreeLoaded() {
-                if (canvas) {
-                    var loaderEl = stage.querySelector('.solar-loader');
-                    if (loaderEl) loaderEl.remove();
-                }
-                var s = document.createElement('script');
-                s.src = 'solar-forge.js';
-                document.body.appendChild(s);
-            }
-
-            function tryFallbackCDN() {
-                var s2 = document.createElement('script');
-                s2.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js';
-                s2.onload = onThreeLoaded;
-                s2.onerror = function () {
-                    // Both CDNs failed — show fallback sun
-                    document.documentElement.classList.add('no-webgl');
-                    if (canvas) {
-                        var loaderEl = stage.querySelector('.solar-loader');
-                        if (loaderEl) loaderEl.remove();
-                    }
-                };
-                document.body.appendChild(s2);
-            }
-
-            var s1 = document.createElement('script');
-            s1.src = 'https://unpkg.com/three@0.160.0/build/three.min.js';
-            s1.onload = onThreeLoaded;
-            s1.onerror = tryFallbackCDN;
-            document.body.appendChild(s1);
-        })();
-    </script>
+    <script src="assets/vendor/three-0.160.0.min.js"></script>
+    <script src="solar-forge.js"></script>
     <script src="script.js"></script>
 </body>
 
